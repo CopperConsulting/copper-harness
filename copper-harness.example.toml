@@ -1,0 +1,41 @@
+# copper-harness example config.
+# Copy to ~/.config/copper-harness/config.toml (global) or
+# ./copper-harness.toml (per-project override, deep-merged over global).
+
+[defaults]
+harness = "auto"        # auto = JEV routes; or a fixed name like "codex"
+timeout_secs = 600
+
+[jev]
+enabled = true
+threshold = 0.70        # post-run quality gate
+score_runs = true
+# endpoint = "https://api.typesafe.ai/v1/systemone"
+# model = "jev-latest"
+# Key comes from TYPESAFE_API_KEY or TYPESAFE_JEV_API_KEY env vars only.
+
+# Override a built-in harness: binary, default model, extra args, env.
+[harnesses.claude]
+model = "sonnet"
+
+# Legacy Kilo Code CLI (pre-1.0) used a different one-shot form:
+# [harnesses.kilocode]
+# command = "kilocode"
+# args = ["--auto", "{prompt}"]
+
+# Custom harness: argv template with {prompt} / {model} / {cwd}.
+# [harnesses.mytool]
+# command = "mytool"
+# args = ["run", "--model", "{model}", "--dir={cwd}", "{prompt}"]
+# model = "mytool-default"
+
+# OpenAI-compatible endpoints, addressed as api:<name>.
+[api.openrouter]
+base_url = "https://openrouter.ai/api/v1"
+model = "anthropic/claude-sonnet-4"
+api_key_env = "OPENROUTER_API_KEY"   # env var NAME only, never the key
+
+[api.local]
+base_url = "http://localhost:11434/v1"
+model = "qwen3-coder"
+# No api_key_env: no Authorization header (e.g. local Ollama).
