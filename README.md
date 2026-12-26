@@ -10,13 +10,13 @@ Built by Copper Consulting Agency.
 
 | Harness | One-shot invocation | Model flag | `--yolo` adds | Verified |
 |---|---|---|---|---|
-| `hermes` | `hermes chat --oneshot -Q -q <prompt>` | `--model` | *(no documented bypass flag; no-op + note)* | official docs |
-| `opencode` | `opencode run <prompt>` | `--model provider/model` | `--auto` | official docs |
-| `kilocode` | `kilo run <prompt>` | `--model provider/model` | `--auto` | docs (see note) |
-| `claude` | `claude -p <prompt>` | `--model` | `--dangerously-skip-permissions` | official docs |
-| `codex` | `codex exec --skip-git-repo-check <prompt>` | `--model`, `-C <cwd>` | `--dangerously-bypass-approvals-and-sandbox` | local `--help` |
-| `aider` | `aider --message <prompt>` | `--model` | `--yes-always` | docs |
-| `goose` | `goose run --no-session -t <prompt>` | `--model` | *(default mode is autonomous; without `--yolo` sets `GOOSE_MODE=approve`)* | official docs; env var third-party |
+| `hermes` | `hermes chat --oneshot -Q -q <prompt>` | `--model` | *(no documented bypass flag; no-op + note)* | **live-verified 2026-12-25** (Hermes Agent v1.0.6+247.g801eece) |
+| `opencode` | `opencode run <prompt>` | `--model provider/model` | `--auto` | **live-verified 2026-12-25** (opencode v2.6.6) |
+| `kilocode` | `kilo run <prompt>` | `--model provider/model` | `--auto` | docs-only (see note) |
+| `claude` | `claude -p <prompt>` | `--model` | `--dangerously-skip-permissions` | docs-only (official docs) |
+| `codex` | `codex exec --skip-git-repo-check <prompt>` | `--model`, `-C <cwd>` | `--dangerously-bypass-approvals-and-sandbox` | argv verified via local `--help`; live run auth-blocked on build VM |
+| `aider` | `aider --message <prompt>` | `--model` | `--yes-always` | docs-only |
+| `goose` | `goose run --no-session -t <prompt>` | `--model` | *(default mode is autonomous; without `--yolo` sets `GOOSE_MODE=approve`)* | docs-only; env var third-party |
 | `api:<name>` | `POST {base_url}/chat/completions` | config / `--model` | n/a | OpenAI-compatible shape |
 | custom | config argv template | `{model}` placeholder | whatever you put in the template | your config |
 
@@ -58,9 +58,15 @@ Verification sources (checked 2026-12-25):
   `goose --help` output and is **not yet verified against an installed
   goose**; treat the no-`--yolo` posture as best-effort until then.
 
-Only Codex was installed on the build machine; every other adapter is
-verified-from-docs, not live-tested. `copper-harness doctor` reports what
-is actually installed on your machine, with versions.
+Live smoke test, 2026-12-25 on model-router: Hermes (Hermes Agent
+v1.0.6+247.g801eece) and OpenCode (v2.6.6) one-shot runs returned the
+expected output exactly, and JEV scoring ran live from this binary —
+score 0.97, gate pass, model jev-1.14.0, `route` source=jev.
+Claude/Kilo/Aider/Goose adapters remain docs-only, not live-tested.
+Codex argv is verified against the installed binary, but its live run
+was auth-blocked on the build VM. `copper-harness doctor` reports what
+is actually installed on your machine, with versions and these
+verification labels.
 
 ## Usage
 
@@ -211,15 +217,16 @@ cargo clippy
 
 ## Known gaps / owed
 
-- Only Codex live-verified locally; Hermes/OpenCode/Kilo/Claude/Aider/Goose
-  adapters are docs-verified and need a live smoke test on a machine with
-  them installed (flag drift between versions is the main risk, e.g.
-  OpenCode `--auto` vs older `--dangerously-skip-permissions`).
+- Hermes and OpenCode live-verified 2026-12-25 (see above);
+  Claude/Kilo/Aider/Goose adapters are docs-only and still need a live
+  smoke test on a machine with them installed (flag drift between
+  versions is the main risk). Codex argv verified via local `--help`;
+  live run auth-blocked on the build VM.
 - Goose `GOOSE_MODE=approve` posture unverified against installed goose.
 - Hermes has no documented permission-bypass flag, so `--yolo` is a noted
   no-op there; Hermes' own approval config governs.
-- JEV response parsing is defensive (winner/probabilities/confidence and
-  noul/probability spellings) but has not been exercised against the live
-  API from this binary yet; first live `route`/`run` should be eyeballed.
+- JEV exercised live from this binary 2026-12-25 (score 0.97, gate pass,
+  jev-1.14.0, route source=jev); response parsing stays defensive about
+  winner/probabilities/confidence and noul/probability spellings.
 - `race --first-success` does not kill losing runs early.
 - No streaming output, session resume, or cost tracking in v0.1.

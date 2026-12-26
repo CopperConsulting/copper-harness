@@ -1,7 +1,9 @@
 //! CLI harness adapters: how to build a one-shot argv per tool.
 //!
 //! Every flag here was verified against official docs or local `--help`
-//! (2026-12-25); sources are in the README's verification table. Permission
+//! (2026-12-25); Hermes and OpenCode were additionally live-verified
+//! end-to-end on model-router the same day. Sources and status per
+//! adapter are in the README's verification table. Permission
 //! bypass flags are emitted only when `yolo` is true. Where a tool has no
 //! documented bypass flag (Hermes), yolo is a documented no-op rather than
 //! an invented flag.
@@ -11,9 +13,12 @@ use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Verification {
-    /// Verified against the installed binary's `--help` on this machine.
+    /// Live one-shot run verified end-to-end; label carries date/version.
+    LiveVerified(&'static str),
+    /// Argv verified against the installed binary's `--help`; live run
+    /// not completed (auth-blocked on the build VM).
     LocalHelp,
-    /// Verified against official documentation; not installed locally.
+    /// Verified against documentation only; not live-tested.
     OfficialDocs,
     /// Defined entirely by user config; nothing to verify.
     Custom,
@@ -22,8 +27,11 @@ pub enum Verification {
 impl Verification {
     pub fn label(self) -> &'static str {
         match self {
-            Verification::LocalHelp => "verified: local --help",
-            Verification::OfficialDocs => "verified: official docs (not installed here)",
+            Verification::LiveVerified(label) => label,
+            Verification::LocalHelp => {
+                "verified: local --help (argv); live run auth-blocked on build VM"
+            }
+            Verification::OfficialDocs => "docs-only (not live-tested)",
             Verification::Custom => "custom (config-defined)",
         }
     }
@@ -66,14 +74,18 @@ fn builtins() -> Vec<HarnessSpec> {
             "hermes",
             "hermes",
             "Hermes Agent (Nous Research): hermes chat --oneshot -Q -q <prompt>",
-            Verification::OfficialDocs,
+            Verification::LiveVerified(
+                "live-verified 2026-12-25 (Hermes Agent v1.0.6+247.g801eece on model-router)",
+            ),
             "https://hermesagent.com/docs/reference/cli-commands",
         ),
         mk(
             "opencode",
             "opencode",
             "OpenCode: opencode run [--model provider/model] <prompt>",
-            Verification::OfficialDocs,
+            Verification::LiveVerified(
+                "live-verified 2026-12-25 (opencode v2.6.6 on model-router)",
+            ),
             "https://opencode.ai/docs/cli/commands",
         ),
         mk(
