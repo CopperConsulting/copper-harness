@@ -12,12 +12,12 @@
 //! JEV never approves critical actions; it only routes and scores.
 
 use crate::config::JevConfig;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::time::Duration;
 
 /// Outcome attached to every run result.
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "status", rename_all = "snake_case")]
 pub enum JevOutcome {
     /// JEV scored the run output.

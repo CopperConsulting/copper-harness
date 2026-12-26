@@ -14,5 +14,7 @@
 pub mod adapter;
 pub mod api;
 pub mod config;
+pub mod history;
 pub mod jev;
 pub mod runner;
+pub mod service;

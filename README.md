@@ -1,8 +1,10 @@
 # copper-harness
 
-A harness of harnesses: one Rust CLI that sends one-shot prompts to CLI
-coding agents, direct APIs, or whichever harness TypeSafe JEV routes to —
-and scores the result with JEV afterwards.
+A harness of harnesses: one-shot prompts to CLI coding agents, direct
+APIs, or whichever harness TypeSafe JEV routes to — scored by JEV
+afterwards. Three frontends over one shared Rust core: CLI
+(`copper-harness`), terminal UI (`copper-harness-tui`), and an API server
+(`copper-harness-server`) with a Vue dashboard.
 
 Built by Copper Consulting Agency.
 
@@ -88,6 +90,8 @@ copper-harness race --harnesses codex,claude --first-success "fix the build"
 
 # Routing recommendation only (no run)
 copper-harness route "research GRPO papers and summarize"
+
+copper-harness history                # recent runs (JSONL store, --json, --limit)
 ```
 
 Exit codes: the child's exit code on harness failure; `124` on timeout;
@@ -110,6 +114,79 @@ Every run produces a normalized result (printed as JSON with `--json`):
   "jev": {"status": "scored", "score": 0.91, "threshold": 0.7, "gate_pass": true, "model": "jev-1.14.0"}
 }
 ```
+
+## TUI
+
+```sh
+copper-harness-tui [--config PATH]
+```
+
+ratatui/crossterm dashboard: harness list with installed/version/
+verification status, prompt + model/cwd/timeout fields, results pane
+(stdout/stderr/exit/duration/JEV score+gate or fallback flag), run
+history. Runs execute on worker threads; the UI stays responsive.
+Refuses to start without an interactive terminal (exit 2).
+
+Keys: `Tab`/`Shift-Tab` cycle focus (prompt → model → cwd → timeout →
+harnesses) · `Ctrl-R`/`F5` run selected · `Enter` run (harness list) /
+newline (prompt) · `a` run `auto` · `Space` race-mark · `R`/`F6` race
+marked · `g`/`F7` JEV route · `y`/`F8` yolo toggle (off by default, red
+badge when on) · `d` dry-run · `s` JEV score · `D` re-doctor ·
+`j`/`k`/arrows navigate · `PgUp`/`PgDn` scroll results · `?` help ·
+`q` quit (harness list), `Esc`/`Ctrl-C` quit anywhere.
+
+## API server + Vue frontend
+
+```sh
+# Build the dashboard once (or use `npm run dev` in frontend/ for Vite HMR)
+cd frontend && npm install && npm run build && cd ..
+
+export COPPER_HARNESS_TOKEN="$(openssl rand -hex 24)"   # required; keep it secret
+copper-harness-server                       # 127.0.0.1:8787, serves frontend/dist
+# open http://127.0.0.1:8787 and paste the token (kept in sessionStorage only)
+```
+
+Server flags: `--bind` (default `127.0.0.1:8787`), `--config PATH`,
+`--allow-root DIR` (repeatable cwd allowlist; default: server cwd),
+`--frontend-dir DIR`, `--allow-yolo` (off by default — see Security),
+`--no-auth` (loopback only, loudly warned; refused on non-loopback).
+
+| Endpoint | Auth | Body / params | Returns |
+|---|---|---|---|
+| `GET /api/health` | open | — | `{status, version}` |
+| `GET /api/harnesses` | bearer | — | `{harnesses: [...]}` |
+| `GET /api/doctor` | bearer | — | harness statuses + JEV status |
+| `POST /api/run` | bearer | `{harness, prompt, model?, cwd?, timeout_secs?, yolo?, dry_run?, score?}` | normalized result |
+| `POST /api/race` | bearer | `{harnesses: [...], prompt, ...}` | `{results, errors}` |
+| `POST /api/route` | bearer | `{prompt, candidates?}` | JEV recommendation or flagged fallback |
+| `GET /api/history?limit=N` | bearer | limit default 50, cap 500 | `{entries: [...]}` |
+
+Errors are JSON `{error}` with 400 validation / 401 auth / 403
+yolo-or-cwd / 404 unknown harness / 413 body-too-large. The Vue
+dashboard (Vue 3 + Vite + TypeScript, dark UI) offers harness status
+cards, a prompt composer (harness incl. `auto`, model, cwd, timeout,
+dry-run), Run / Race / Route actions, result cards with JEV gate badges,
+and a history table. It deliberately has **no yolo toggle**. Dev mode:
+`cd frontend && npm run dev` (Vite proxies `/api` to `127.0.0.1:8787`).
+
+### Server security model
+
+This server executes commands, so it is locked down by default:
+
+- Bearer token from `COPPER_HARNESS_TOKEN` required on every `/api/*`
+  except health; unset token = refuse to start. Non-loopback bind
+  without a token is always refused.
+- `yolo: true` in a request is rejected (403) unless the server was
+  started with `--allow-yolo`.
+- Request `cwd` must canonicalize inside an `--allow-root` tree
+  (symlink escapes rejected); default root is the server's cwd.
+- Caps: 256 KiB body, 100k-char prompt, timeout 1–3600s, race ≤ 16
+  harnesses. CORS only for the local Vite dev origins
+  (`localhost:5173`, `127.0.0.1:5173`).
+- Logs carry method/path/status/duration only — never the token,
+  prompt, or output. Static dashboard + health are unauthenticated by
+  design (the UI loads, then asks for the token); everything that can
+  run or reveal anything requires it.
 
 ## TypeSafe JEV
 
@@ -193,26 +270,41 @@ if no arg contains `{prompt}`, the prompt is appended last.
 
 ## Architecture
 
-Single crate, minimal deps (`clap`, `serde`, `serde_json`, `toml`,
-`ureq` blocking):
+Cargo workspace; all adapter/JEV logic lives once in the core crate and
+every frontend is a thin shell over its service layer:
 
-- `src/adapter.rs` — harness registry + per-tool argv construction
-- `src/runner.rs` — spawn/timeout/capture, normalized `RunResult`, doctor probes
-- `src/api.rs` — OpenAI-compatible chat-completions adapter
-- `src/jev.rs` — JEV client: route choice, score gate, fallback outcomes
-- `src/config.rs` — TOML config, deep-merge load order
-- `src/main.rs` — CLI: `doctor`, `list`, `run`, `race`, `route`
+```
+crates/core    copper-harness-core (lib: copper_harness)
+  adapter.rs   harness registry + per-tool argv construction
+  runner.rs    spawn/timeout/capture, normalized RunResult, doctor probes
+  api.rs       OpenAI-compatible chat-completions adapter
+  jev.rs       JEV client: route choice, score gate, fallback outcomes
+  config.rs    TOML config, deep-merge load order
+  history.rs   append-only JSONL run-history store
+  service.rs   Service: run / race / route / doctor / list / history
+crates/cli     copper-harness        (clap; doctor/list/run/race/route/history)
+crates/tui     copper-harness-tui    (ratatui + crossterm)
+crates/server  copper-harness-server (axum + tokio; auth, caps, static SPA)
+frontend/      Vue 3 + Vite + TypeScript dashboard (served by the server)
+```
+
+Run history: every non-dry-run appends one JSONL line (timestamp,
+harness, model, exit, duration, JEV outcome, 200-char prompt preview) to
+`~/.local/share/copper-harness/history.jsonl` — override with
+`[history] path` in config or `COPPER_HARNESS_HISTORY` env (`off`
+disables). CLI, TUI, and server all read/write the same store.
 
 `race` runs one thread per harness and reports in completion order;
 `--first-success` reports the first successful finisher (the others are
-allowed to finish; they are not killed early in v0.1).
+allowed to finish; they are not killed early).
 
 ## Build & test
 
 ```sh
-cargo build --release
-cargo test        # unit (argv/config/JEV payload+gate, mocked) + integration (fake harness)
-cargo clippy
+cargo build --release --workspace   # copper-harness, -tui, -server
+cargo test --workspace              # core/CLI/TUI/server; fake harnesses, mocked JEV
+cargo clippy --workspace --all-targets
+cd frontend && npm install && npm run build   # typecheck + Vite build
 ```
 
 ## Known gaps / owed
@@ -229,4 +321,8 @@ cargo clippy
   jev-1.14.0, route source=jev); response parsing stays defensive about
   winner/probabilities/confidence and noul/probability spellings.
 - `race --first-success` does not kill losing runs early.
-- No streaming output, session resume, or cost tracking in v0.1.
+- No streaming output, session resume, or cost tracking yet. TUI race /
+  JEV-route paths are unit-tested and pseudo-TTY smoke-tested, not yet
+  exercised in a long interactive session; very narrow terminals will
+  truncate list fields. Frontend verified by production build + served
+  by the API server; no browser-driven UI test yet.

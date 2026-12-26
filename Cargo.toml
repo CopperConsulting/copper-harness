@@ -1,15 +1,13 @@
-[package]
-name = "copper-harness"
-version = "0.1.0"
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/cli", "crates/tui", "crates/server"]
+
+[workspace.package]
+version = "0.2.0"
 edition = "2021"
-description = "Harness of harnesses: one-shot prompts to CLI coding agents, direct APIs, with TypeSafe JEV routing/scoring"
 license = "MIT"
 
-[[bin]]
-name = "copper-harness"
-path = "src/main.rs"
-
-[dependencies]
+[workspace.dependencies]
 clap = { version = "4", features = ["derive"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

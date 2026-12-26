@@ -1,0 +1,15 @@
+[package]
+name = "copper-harness"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Harness of harnesses: one-shot prompts to CLI coding agents, direct APIs, with TypeSafe JEV routing/scoring"
+
+[[bin]]
+name = "copper-harness"
+path = "src/main.rs"
+
+[dependencies]
+clap.workspace = true
+serde_json.workspace = true
+copper-harness-core = { path = "../core" }

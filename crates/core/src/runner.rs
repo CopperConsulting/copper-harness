@@ -2,13 +2,13 @@
 
 use crate::adapter::Invocation;
 use crate::jev::JevOutcome;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use std::io::Read;
 use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 /// Normalized result for every harness kind (CLI, API, dry-run).
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct RunResult {
     pub harness: String,
     pub model: Option<String>,

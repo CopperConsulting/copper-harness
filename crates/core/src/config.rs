@@ -19,6 +19,26 @@ pub struct Config {
     pub harnesses: BTreeMap<String, HarnessConfig>,
     /// OpenAI-compatible endpoints, keyed by name; addressed as `api:<name>`.
     pub api: BTreeMap<String, ApiConfig>,
+    pub history: HistoryConfig,
+}
+
+/// Run-history store (JSONL). Env `COPPER_HARNESS_HISTORY` overrides `path`;
+/// set it to `off` to disable regardless of config.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct HistoryConfig {
+    pub enabled: bool,
+    /// Default: `~/.local/share/copper-harness/history.jsonl`.
+    pub path: Option<String>,
+}
+
+impl Default for HistoryConfig {
+    fn default() -> Self {
+        Self {
+            enabled: true,
+            path: None,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]

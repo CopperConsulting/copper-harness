@@ -1,0 +1,16 @@
+[package]
+name = "copper-harness-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Shared core for copper-harness: adapters, runner, API, JEV, service layer, history"
+
+[lib]
+name = "copper_harness"
+path = "src/lib.rs"
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+toml.workspace = true
+ureq.workspace = true

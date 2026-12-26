@@ -39,3 +39,8 @@ api_key_env = "OPENROUTER_API_KEY"   # env var NAME only, never the key
 base_url = "http://localhost:11434/v1"
 model = "qwen3-coder"
 # No api_key_env: no Authorization header (e.g. local Ollama).
+
+# Run history (JSONL; CLI/TUI/server all append, `history` command reads).
+# [history]
+# enabled = true
+# path = "~/.local/share/copper-harness/history.jsonl"  # default; env COPPER_HARNESS_HISTORY overrides, "off" disables
